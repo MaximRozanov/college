@@ -1,0 +1,32 @@
+{
+  "id": 107,
+  "slug": "kontakty",
+  "title": "Контакты",
+  "description": "Адреса учебных площадок и телефоны колледжа.",
+  "blocks": [
+    {
+      "id": 5801,
+      "slug": "kubinskaya",
+      "kind": "address",
+      "title": "Учебная площадка на Кубинской",
+      "description": "196247, Санкт-Петербург, Кубинская ул., д. 46, лит. А.",
+      "position": 10
+    },
+    {
+      "id": 5802,
+      "slug": "mozhajskaya",
+      "kind": "address",
+      "title": "Учебная площадка на Можайской",
+      "description": "Санкт-Петербург, Можайская ул., д. 49, лит. А.",
+      "position": 20
+    },
+    {
+      "id": 5803,
+      "slug": "telefony",
+      "kind": "contacts",
+      "title": "Телефоны",
+      "description": "+7 (812) 241-29-22, 8 (812) 246-29-88.",
+      "position": 30
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "data": [
+    {
+      "id": 101,
+      "title": "О колледже",
+      "slug": "o-kolledzhe",
+      "position": "30",
+      "children": [
+        { "id": 1011, "title": "История колледжа", "slug": "istoriya", "position": 20 },
+        { "id": 1012, "title": "Музеи колледжа", "slug": "muzei", "position": 10 },
+        { "id": 1013, "title": "Преподаватели", "slug": "prepodavateli", "position": 30 },
+        { "id": 1014, "title": "СМИ о колледже", "slug": "smi-o-kolledzhe", "position": 40 },
+        { "title": "Вакансии", "slug": "vakansii", "position": 50 }
+      ]
+    },
+    {
+      "id": 102,
+      "title": " Абитуриентам ",
+      "slug": "Abiturientam",
+      "url": "/abiturientam?category_id=42&page=1",
+      "position": 10,
+      "children": [
+        { "id": 1021, "title": "Специальности", "slug": "spetsialnosti", "position": 10 },
+        { "id": 1022, "title": "Приём 2026", "slug": "priem-2026", "position": 20 },
+        { "id": 1023, "title": "Целевое обучение", "slug": "tselevoe-obuchenie", "position": 30 },
+        { "id": 1024, "title": "Часто задаваемые вопросы", "slug": "voprosy-i-otvety", "position": 40 }
+      ]
+    },
+    {
+      "id": 103,
+      "title": "Студентам",
+      "slug": "studentam",
+      "position": "20",
+      "children": [
+        { "id": 1031, "title": "Воспитательная работа", "slug": "vospitatelnaya-rabota", "position": 10 },
+        { "id": 1032, "title": "Студенческий отдел", "slug": "studencheskij-otdel", "position": 20 },
+        { "id": 1033, "title": "Студенческий совет «Некрасовец»", "slug": "studencheskij-sovet", "position": 30 },
+        { "id": 1034, "title": "Доска почета", "slug": "doska-pocheta", "position": 40 }
+      ]
+    },
+    {
+      "id": 104,
+      "title": "Центры",
+      "slug": "tsentry",
+      "position": 40,
+      "children": [
+        { "id": 1041, "title": "Консультационный центр", "slug": "konsultatsionnyj-tsentr", "position": 30 },
+        { "id": 1042, "title": "Центр сопровождения ПОО", "slug": "tsentr-soprovozhdeniya", "position": 10 },
+        { "id": 1043, "title": "Ресурсный центр", "slug": "resursnyj-tsentr", "position": 20 },
+        { "id": 1044, "title": "Центр добровольчества «Абилимпикс»", "slug": "abilimpiks", "position": 40 }
+      ]
+    },
+    {
+      "id": 105,
+      "title": "Новости",
+      "slug": "novosti",
+      "position": 50
+    },
+    {
+      "id": 106,
+      "title": "Музеи",
+      "slug": "muzei",
+      "position": 60
+    },
+    {
+      "id": 107,
+      "title": "Контакты",
+      "slug": "kontakty",
+      "position": 70,
+      "children": [
+        { "id": 1071, "title": "Обратная связь", "slug": "obratnaya-svyaz", "position": 10 },
+        { "id": 1072, "title": "Карта сайта", "slug": "karta-sajta", "position": 20 }
+      ]
+    },
+    {
+      "id": 108,
+      "title": "Минпросвещения России",
+      "slug": "minprosveshcheniya-rossii",
+      "url": "https://edu.gov.ru/",
+      "position": 80
+    }
+  ]
+}

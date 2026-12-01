@@ -1,0 +1,40 @@
+{
+  "id": 202,
+  "slug": "spetsialnosti",
+  "title": "Специальности",
+  "description": "Колледж осуществляет подготовку по следующим специальностям.",
+  "blocks": [
+    {
+      "id": 5301,
+      "slug": "doshkolnoe-obrazovanie",
+      "kind": "specialty",
+      "title": "Дошкольное образование",
+      "description": "Подготовка воспитателей детских садов и дошкольных образовательных организаций.",
+      "position": 10
+    },
+    {
+      "id": 5302,
+      "slug": "prepodavanie-v-nachalnyh-klassah",
+      "kind": "specialty",
+      "title": "Преподавание в начальных классах",
+      "description": "Подготовка учителей начальной школы.",
+      "position": 20
+    },
+    {
+      "id": 5303,
+      "slug": "pedagogika-dopolnitelnogo-obrazovaniya",
+      "kind": "specialty",
+      "title": "Педагогика дополнительного образования",
+      "description": "Подготовка педагогов дополнительного образования детей.",
+      "position": 30
+    },
+    {
+      "id": 5304,
+      "slug": "fizicheskaya-kultura",
+      "kind": "specialty",
+      "title": "Физическая культура",
+      "description": "Подготовка учителей физической культуры.",
+      "position": 40
+    }
+  ]
+}

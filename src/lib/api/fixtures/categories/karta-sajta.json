@@ -1,0 +1,24 @@
+{
+  "id": 316,
+  "slug": "karta-sajta",
+  "title": "Карта сайта",
+  "description": "Перечень разделов сайта в одном месте.",
+  "blocks": [
+    {
+      "id": 5931,
+      "slug": "karta-sajta-1",
+      "kind": "text",
+      "title": "Основные разделы",
+      "description": "О колледже, абитуриентам, студентам, центрам.",
+      "position": 10
+    },
+    {
+      "id": 5932,
+      "slug": "karta-sajta-2",
+      "kind": "text",
+      "title": "Новости и контакты",
+      "description": "Лента новостей и способы связи.",
+      "position": 20
+    }
+  ]
+}

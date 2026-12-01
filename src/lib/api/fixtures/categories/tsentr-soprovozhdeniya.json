@@ -1,0 +1,24 @@
+{
+  "id": 312,
+  "slug": "tsentr-soprovozhdeniya",
+  "title": "Центр сопровождения ПОО",
+  "description": "Методическое сопровождение профессиональных образовательных организаций.",
+  "blocks": [
+    {
+      "id": 5923,
+      "slug": "tsentr-soprovozhdeniya-1",
+      "kind": "text",
+      "title": "Направления сопровождения",
+      "description": "Повышение квалификации, аттестация, методическая поддержка.",
+      "position": 10
+    },
+    {
+      "id": 5924,
+      "slug": "tsentr-soprovozhdeniya-2",
+      "kind": "text",
+      "title": "Материалы центра",
+      "description": "Методические разработки и документы.",
+      "position": 20
+    }
+  ]
+}

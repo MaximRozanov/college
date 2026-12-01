@@ -1,26 +1,60 @@
 @import "tailwindcss";
 
+/* Tailwind CSS v4 не читает tailwind.config.ts автоматически — подключаем его вручную. */
+@config "../tailwind.config.ts";
+
+/*
+ * Шрифты брендбука. Файлы подключаются в app/layout.tsx через next/font/local
+ * и приходят сюда как CSS-переменные --font-onest и --font-shobhika
+ * (next/font вешает их на <html>).
+ *
+ * Свои переменные --page-font* заведены намеренно: @theme inline не создаёт
+ * CSS-переменных, он только подставляет значения в утилиты, поэтому в обычном
+ * CSS (body ниже) на --font-sans ссылаться нельзя.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --page-font: var(--font-onest), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --page-font-display: var(--font-shobhika), ui-serif, Georgia, "Times New Roman", serif;
+
+  /* Брендбук, раздел 3.1: белый и «чёрный» (Pantone Neutral Black C) */
+  --page-bg: #ffffff;
+  --page-fg: #1a1a1a;
 }
 
+/*
+ * Утилиты Tailwind: font-sans → Onest (текст), font-heading → Shobhika
+ * (заголовки). Значения берутся из переменных выше, чтобы не дублировать
+ * список фолбэков в двух местах.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--page-font);
+  --font-heading: var(--page-font-display);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * Базовые стили страницы.
+ *
+ * Здесь раньше жили правила create-next-app: font-family: Arial и тёмная тема
+ * через @media (prefers-color-scheme: dark). Оба убраны: брендбук задаёт
+ * конкретные шрифты и палитру, а сайт колледжа — светлый, тёмной версии нет.
+ * Заодно убраны переменные --background/--foreground: цвета теперь заданы
+ * явно и не переключаются.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--page-font);
+  background-color: var(--page-bg);
+  color: var(--page-fg);
 }
+
+/* Заголовки — акцидентным шрифтом брендбука (Shobhika) */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--page-font-display);
+}
+

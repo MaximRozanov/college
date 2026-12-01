@@ -1,0 +1,24 @@
+{
+  "id": 309,
+  "slug": "studencheskij-sovet",
+  "title": "Студенческий совет «Некрасовец»",
+  "description": "Студенческое самоуправление колледжа: инициативы и проекты студентов.",
+  "blocks": [
+    {
+      "id": 5917,
+      "slug": "studencheskij-sovet-1",
+      "kind": "text",
+      "title": "Состав совета",
+      "description": "Кто представляет студенческие группы.",
+      "position": 10
+    },
+    {
+      "id": 5918,
+      "slug": "studencheskij-sovet-2",
+      "kind": "text",
+      "title": "Как вступить",
+      "description": "Порядок выдвижения и выборов.",
+      "position": 20
+    }
+  ]
+}

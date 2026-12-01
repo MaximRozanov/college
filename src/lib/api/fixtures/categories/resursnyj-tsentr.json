@@ -1,0 +1,24 @@
+{
+  "id": 313,
+  "slug": "resursnyj-tsentr",
+  "title": "Ресурсный центр",
+  "description": "Площадка для практик, стажировок и совместных проектов колледжа.",
+  "blocks": [
+    {
+      "id": 5925,
+      "slug": "resursnyj-tsentr-1",
+      "kind": "text",
+      "title": "Возможности",
+      "description": "Оборудованные кабинеты и площадки для практических занятий.",
+      "position": 10
+    },
+    {
+      "id": 5926,
+      "slug": "resursnyj-tsentr-2",
+      "kind": "text",
+      "title": "Контакты центра",
+      "description": "Как записаться на стажировку или экскурсию.",
+      "position": 20
+    }
+  ]
+}

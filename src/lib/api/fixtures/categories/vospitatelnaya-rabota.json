@@ -1,0 +1,24 @@
+{
+  "id": 307,
+  "slug": "vospitatelnaya-rabota",
+  "title": "Воспитательная работа",
+  "description": "Внеучебная жизнь студентов: направления работы и мероприятия.",
+  "blocks": [
+    {
+      "id": 5913,
+      "slug": "vospitatelnaya-rabota-1",
+      "kind": "text",
+      "title": "Направления работы",
+      "description": "Проекты, клубы и волонтёрские программы.",
+      "position": 10
+    },
+    {
+      "id": 5914,
+      "slug": "vospitatelnaya-rabota-2",
+      "kind": "text",
+      "title": "Мероприятия",
+      "description": "Календарь событий колледжа.",
+      "position": 20
+    }
+  ]
+}

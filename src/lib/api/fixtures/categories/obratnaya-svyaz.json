@@ -1,0 +1,24 @@
+{
+  "id": 315,
+  "slug": "obratnaya-svyaz",
+  "title": "Обратная связь",
+  "description": "Способ задать вопрос администрации колледжа.",
+  "blocks": [
+    {
+      "id": 5929,
+      "slug": "obratnaya-svyaz-1",
+      "kind": "text",
+      "title": "Форма обращения",
+      "description": "Куда направить письмо и что в нём указать.",
+      "position": 10
+    },
+    {
+      "id": 5930,
+      "slug": "obratnaya-svyaz-2",
+      "kind": "text",
+      "title": "Телефон и почта",
+      "description": "Контакты приёмной колледжа.",
+      "position": 20
+    }
+  ]
+}
