@@ -16,7 +16,12 @@ import { cacheLife } from "next/cache";
 import { ApiError } from "./client";
 import { normalizeSlug } from "./endpoints";
 import { mapBlocks, mapCategory, mapHeaderMenu } from "./mappers";
-import { loadBlocksPayload, loadCategoryPayload, loadHeaderPayload } from "./source";
+import {
+  loadBlocksPayload,
+  loadCategoryPayload,
+  loadHeaderPayload,
+  loadSlugPathMap,
+} from "./source";
 import type { Block, Category, HeaderItem } from "./types";
 
 /*
@@ -56,7 +61,30 @@ export async function getBlocks(): Promise<Block[]> {
 }
 
 /**
+ * Карта «плоский slug → иерархический путь в бэкенде»:
+ * `dokumenty` → `abiturientu/dokumenty`.
+ *
+ * Зачем: наш роут — `/category/<slug>`, а бэкенд ищет категорию по пути.
+ * Источник карты — `/api/get_tree/`: только там есть вся вложенность, включая
+ * разделы, которых нет в шапке.
+ *
+ * Кэш отдельный от getCategory: дерево одно на весь сайт, и при сборке оно
+ * запрашивается один раз, а не по разу на каждую страницу категории.
+ */
+export async function getSlugPathMap(): Promise<Record<string, string>> {
+  "use cache";
+  cacheLife("hours");
+
+  return loadSlugPathMap();
+}
+
+/**
  * `category/<slug>` — одна категория по slug.
+ *
+ * Slug плоский (`dokumenty`), а бэкенд ищет категорию по иерархическому пути
+ * (`abiturientu/dokumenty`). Путь берём из карты getSlugPathMap(); если slug'а
+ * в дереве нет (категорию удалили или это опечатка в ссылке), пробуем сам slug
+ * как путь — бэкенд ответит 404, и страница покажет notFound().
  *
  * Возвращает `null`, если категории нет (API ответил 404) — это штатная
  * ситуация для динамического роута: страница вызовет `notFound()` и покажет
@@ -68,9 +96,11 @@ export async function getCategory(slug: string): Promise<Category | null> {
   cacheLife("hours");
 
   const normalizedSlug = normalizeSlug(slug);
+  const slugPathMap = await getSlugPathMap();
+  const slugPath = slugPathMap[normalizedSlug] ?? normalizedSlug;
 
   try {
-    const payload = await loadCategoryPayload(normalizedSlug);
+    const payload = await loadCategoryPayload(normalizedSlug, slugPath);
 
     return mapCategory(payload);
   } catch (error) {

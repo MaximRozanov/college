@@ -2,15 +2,22 @@
  * Источник данных: настоящий API или локальные фикстуры.
  *
  * Правило простое и живёт в одном месте:
- *   API_BASE_URL задан   → идём в API (apiFetch);
+ *   API_BASE_URL задан   → идём в API (apiFetch) и приводим ответ адаптером;
  *   API_BASE_URL не задан → отдаём JSON из `fixtures/`.
  *
- * Компоненты об этом ничего не знают: они вызывают функции из `categories.ts`,
- * а те — функции отсюда. Формат ответа в обоих случаях одинаковый (`unknown`),
- * поэтому дальше по конвейеру (zod → нормализация → сортировка) разницы нет.
+ * Здесь же — единственное место, где формат бэкенда превращается в наш:
+ * функции из `django.ts` (name → title, order → position, Editor.js → текст
+ * и т.д.). Дальше по конвейеру (zod → нормализация → сортировка) данные уже
+ * неотличимы от фикстур, поэтому mappers.ts и компоненты не меняются.
  */
 
 import { ApiError, apiFetch } from "./client";
+import {
+  adaptBlocks,
+  adaptCategory,
+  adaptHeaderMenu,
+  buildSlugPathMap,
+} from "./django";
 import { API_ENDPOINTS, apiUrl, hasApiBaseUrl } from "./endpoints";
 import { blocksFixture, getCategoryFixture, headerFixture } from "./fixtures";
 
@@ -19,34 +26,65 @@ export type DataSource = "api" | "fixtures";
 
 export const DATA_SOURCE: DataSource = hasApiBaseUrl ? "api" : "fixtures";
 
-/** Ответ `list_header`: из API или из фикстуры. */
+/** Ответ `list_header`: из API (уже приведённый к нашей форме) или из фикстуры. */
 export async function loadHeaderPayload(): Promise<unknown> {
   if (DATA_SOURCE === "api") {
-    return apiFetch(apiUrl(API_ENDPOINTS.listHeader));
+    return adaptHeaderMenu(await apiFetch(apiUrl(API_ENDPOINTS.listHeader)));
   }
 
   return headerFixture;
 }
 
-/** Ответ `list_block`: из API или из фикстуры. */
+/** Ответ `list_block`: из API (уже приведённый к нашей форме) или из фикстуры. */
 export async function loadBlocksPayload(): Promise<unknown> {
   if (DATA_SOURCE === "api") {
-    return apiFetch(apiUrl(API_ENDPOINTS.listBlock));
+    return adaptBlocks(await apiFetch(apiUrl(API_ENDPOINTS.listBlock)));
   }
 
   return blocksFixture;
 }
 
 /**
- * Ответ `category/<slug>`: из API или из фикстуры.
+ * Дерево категорий — нужно только для карты «slug → slug_path».
+ *
+ * В режиме фикстур отдельного дерева нет: структуры из list_header хватает,
+ * потому что глубже двух уровней фикстуры всё равно не содержат.
+ */
+export async function loadTreePayload(): Promise<unknown> {
+  if (DATA_SOURCE === "api") {
+    return apiFetch(apiUrl(API_ENDPOINTS.tree));
+  }
+
+  return headerFixture;
+}
+
+/** Карта «плоский slug → путь в бэкенде» (`dokumenty` → `abiturientu/dokumenty`). */
+export async function loadSlugPathMap(): Promise<Record<string, string>> {
+  return buildSlugPathMap(await loadTreePayload());
+}
+
+/**
+ * Ответ `category/<slug_path>` вместе с публикациями раздела.
+ *
+ * Почему два запроса: `/api/<slug_path>/` отдаёт саму категорию и описание,
+ * а карточки материалов лежат в `/api/<slug_path>/posts/`. Запросы
+ * независимы, поэтому идут параллельно.
  *
  * Если фикстуры нет — бросаем `ApiError` со статусом 404, как это сделал бы
  * HTTP-сервер. Благодаря этому `getCategory()` одинаково возвращает `null`
  * в обоих режимах, а страница показывает notFound() вместо пустой вёрстки.
  */
-export async function loadCategoryPayload(slug: string): Promise<unknown> {
+export async function loadCategoryPayload(
+  slug: string,
+  slugPath: string,
+): Promise<unknown> {
   if (DATA_SOURCE === "api") {
-    return apiFetch(apiUrl(API_ENDPOINTS.category(slug)));
+    const [category, posts] = await Promise.all([
+      apiFetch(apiUrl(API_ENDPOINTS.category(slugPath))),
+      apiFetch(apiUrl(API_ENDPOINTS.posts(slugPath))),
+    ]);
+
+    return adaptCategory(category, posts);
   }
 
   const payload = getCategoryFixture(slug);
