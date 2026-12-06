@@ -10,12 +10,13 @@
  *
  * Читаем из переменной окружения (файл `.env.local`, он в .gitignore):
  *
- *   API_BASE_URL=http://localhost:8000/api
+ *   API_BASE_URL=http://127.0.0.1:8000/api
  *
- * Если переменная НЕ задана — работаем на фикстурах из `fixtures/`:
- * публичного API с эндпоинтами list_header / list_block / category у сайта
- * колледжа нет (это Joomla, /api/* там отдаёт HTML-404), поэтому данные для
- * разработки взяты с живого сайта и лежат в JSON.
+ * Бэкенд лежит в папке `backend/` (см. его readme.md: `uv sync`, `migrate`,
+ * `seed_demo`, `runserver`). Если переменная НЕ задана — работаем на фикстурах
+ * из `fixtures/`: это данные, снятые с сайта колледжа (Joomla), разложенные по
+ * форме ответа нашего API. Режим нужен, чтобы верстать без запущенного бэкенда.
+ *
  *
  * `NEXT_PUBLIC_*` поддерживаем на случай, если адрес понадобится и в браузере
  * (переменные без префикса NEXT_PUBLIC_ доступны только на сервере).
@@ -56,18 +57,36 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/** `/abiturientu/dokumenty/` → `abiturientu/dokumenty` (без слэшей по краям). */
+function trimSlashes(value: string): string {
+  return value.replace(/^\/+/, "").replace(/\/+$/, "");
+}
+
 /**
- * Точки входа API из TASK.md — пути ОТНОСИТЕЛЬНО базового адреса.
+ * Точки входа API бэкенда — пути ОТНОСИТЕЛЬНО базового адреса.
  * Пути сделаны функциями/константами, чтобы нельзя было случайно
  * собрать URL вручную где-то ещё.
+ *
+ * Два правила, без которых Django отвечает не тем, что мы ждём:
+ *  1. Слэш на конце обязателен. На путь без слэша Django отвечает 301, и
+ *     fetch идёт вторым запросом (а в части окружений редирект вообще
+ *     запрещён) — путь собираем только этими функциями.
+ *  2. Категория адресуется ПУТЁМ, а не slug: `dokumenty` лежит внутри
+ *     `abiturientu`, поэтому запрос идёт на `/api/abiturientu/dokumenty/`.
+ *     У корневой категории путь совпадает со slug. Готовый путь отдаёт
+ *     `buildSlugPathMap()` из `django.ts`.
  */
 export const API_ENDPOINTS = {
   /** list_header — пункты шапки сайта */
-  listHeader: "/list_header",
-  /** list_block — блоки главной страницы */
-  listBlock: "/list_block",
-  /** category/<slug> — одна категория. id категории в URL не используется! */
-  category: (slug: string) => `/category/${encodeURIComponent(normalizeSlug(slug))}`,
+  listHeader: "/list_header/",
+  /** list_block — категории-блоки главной (с последними новостями) */
+  listBlock: "/list_block/",
+  /** get_tree — всё дерево категорий (для карты «slug → slug_path») */
+  tree: "/get_tree/",
+  /** Одна категория по иерархическому пути */
+  category: (slugPath: string) => `/${trimSlashes(slugPath)}/`,
+  /** Публикации категории (по умолчанию новости, type=news) */
+  posts: (slugPath: string) => `/${trimSlashes(slugPath)}/posts/`,
 } as const;
 
 /**

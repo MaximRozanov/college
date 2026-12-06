@@ -11,22 +11,33 @@
  * отсортировано по position в mappers.ts.
  */
 
-import { getBlocks, getCategory } from "./categories";
+import { getBlocks } from "./categories";
 import { categoryHref } from "./endpoints";
 import type { Block } from "./types";
 
 /**
  * Slug'и категорий, на которые ссылается главная.
  *
- * Страницы `/category/<slug>` появятся на шаге 5, но ссылки ставим уже сейчас:
- * без них кнопки и «Подробнее» ведут в никуда. Ссылка всегда собирается через
- * categoryHref() — то есть по slug, без category_id (правило №4 TASK.md).
+ * Это единственное место, где такие ссылки записаны: переехал раздел в CMS —
+ * меняется одна строка здесь, а не десять ссылок в компонентах. Ссылка всегда
+ * собирается через categoryHref() — по slug, без category_id (правило №4).
+ *
+ * Сейчас в бэкенде есть только два корневых раздела:
+ *   • «Абитуриентам» (abiturientu) — шапка, с подразделами «Документы» и
+ *     «Поступление»;
+ *   • «Студентам» (studentam) — блок главной, в нём лежат новости.
+ *
+ * Разделов «О колледже», «Музеи» и «Специальности» в CMS пока нет, поэтому
+ * константы ABOUT_HREF/MUSEUMS_HREF/SPECIALTIES_HREF ведут на «Абитуриентам».
+ * Секции, которые ими пользуются (AboutSection, SpecialtiesSection), без
+ * данных бэкенда не рисуются — ссылок на странице просто нет. Когда разделы
+ * появятся, достаточно поменять slug в нужной строке.
  */
-export const ADMISSION_HREF = categoryHref("abiturientam");
-export const ABOUT_HREF = categoryHref("o-kolledzhe");
-export const MUSEUMS_HREF = categoryHref("muzei");
-export const SPECIALTIES_HREF = categoryHref("spetsialnosti");
-export const NEWS_HREF = categoryHref("novosti");
+export const ADMISSION_HREF = categoryHref("abiturientu");
+export const ABOUT_HREF = categoryHref("abiturientu");
+export const MUSEUMS_HREF = categoryHref("abiturientu");
+export const SPECIALTIES_HREF = categoryHref("abiturientu");
+export const NEWS_HREF = categoryHref("studentam");
 
 /** Структура главной: секция + её элементы. */
 export interface HomeContent {
@@ -61,16 +72,11 @@ function filterByKind(blocks: readonly Block[], kind: string): Block[] {
 /**
  * Всё, что нужно главной, за один вызов.
  *
- * `"use cache"` здесь не ставим: обе внутренние функции (getBlocks,
- * getCategory) уже кэшированы через cacheLife('hours'), а лишний слой кэша
- * только запутал бы инвалидацию. Запросы выполняются параллельно: секции
- * независимы, ждать их по очереди незачем.
+ * `"use cache"` здесь не ставим: getBlocks() уже кэширован через
+ * cacheLife("hours"), а лишний слой кэша только запутал бы инвалидацию.
  */
 export async function getHomeContent(): Promise<HomeContent> {
-  const [blocks, specialtiesCategory] = await Promise.all([
-    getBlocks(),
-    getCategory("spetsialnosti"),
-  ]);
+  const blocks = await getBlocks();
 
   return {
     hero: findByKind(blocks, "hero"),
@@ -79,15 +85,12 @@ export async function getHomeContent(): Promise<HomeContent> {
     museums: findByKind(blocks, "museums"),
     specialties: findByKind(blocks, "specialties"),
     /*
-     * Специальности берём из своей категории, а не из текста блока
-     * «Специальности»: в list_block это одна строка-перечисление, а в
-     * category/spetsialnosti — по блоку на специальность, с описанием.
-     * Если категории нет (404), getCategory вернёт null — секция просто
-     * не отрисуется, сборка не упадёт.
+     * В бэкенде специальности — не отдельные блоки с `kind="specialty"`, а
+     * обычные публикации внутри раздела. Поэтому секция специальностей пуста
+     * и SpecialtiesSection не рисуется. Если понадобится — здесь можно
+     * положить блоки из getCategory("<slug раздела со специальностями>").
      */
-    specialtyItems: specialtiesCategory
-      ? filterByKind(specialtiesCategory.blocks, "specialty")
-      : [],
+    specialtyItems: [],
     news: findByKind(blocks, "news"),
     newsItems: filterByKind(blocks, "news-item"),
   };
