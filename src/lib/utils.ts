@@ -19,3 +19,37 @@ import { twMerge } from "tailwind-merge";
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
+
+/**
+ * Формат даты публикации: «5 декабря 2026».
+ *
+ * Intl.DateTimeFormat создаётся один раз: конструктор дорогой, а дат на
+ * страницах немного. Часовой пояс зафиксирован (Europe/Moscow) — бэкенд живёт
+ * в нём (TIME_ZONE в настройках Django), а сервер сборки может стоять в любом:
+ * без timeZone одна и та же новость на сборке и в рантайме получила бы разные
+ * даты (и разные HTML-файлы).
+ */
+const PUBLICATION_DATE_FORMATTER = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "Europe/Moscow",
+});
+
+/**
+ * ISO-дата с бэкенда → строка для интерфейса.
+ * null/пусто/невалидная дата → null: компонент просто не рисует строку с датой.
+ */
+export function formatPublicationDate(value: string | null): string | null {
+  if (!value) {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return PUBLICATION_DATE_FORMATTER.format(date);
+}

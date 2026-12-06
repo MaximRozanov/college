@@ -12,9 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Бэкенд лежит в этом же репозитории: его venv содержит тысячи чужих
-    // .js (Django admin, DRF, boto3). Линтим только фронтенд.
+    // Бэкенд лежит в этом же репозитории (папка college_cms): его venv
+    // содержит тысячи чужих .js (Django admin, DRF, boto3). Линтим только
+    // фронтенд — саму папку бэкенда и любые .venv целиком.
+    "college_cms/**",
     "backend/**",
+    "**/.venv/**",
   ]),
 ]);
 

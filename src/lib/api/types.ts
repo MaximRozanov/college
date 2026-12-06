@@ -65,6 +65,11 @@ export interface Block {
   kind: string | null;
   /** Путь или полный URL картинки (может не быть) */
   image: string | null;
+  /**
+   * Ссылка на страницу материала (например, новости), если она у нас есть.
+   * В режиме фикстур и у блоков без отдельной страницы — null.
+   */
+  href: string | null;
   /** Порядок вывода на странице: по возрастанию */
   position: number;
 }
@@ -81,4 +86,58 @@ export interface Category {
   description: string | null;
   /** Блоки категории, уже отсортированные по position */
   blocks: Block[];
+}
+
+/**
+ * Один блок содержимого публикации (Editor.js).
+ *
+ * Бэкенд хранит текст новости не строкой, а объектом Editor.js, поэтому
+ * абзац, заголовок, список, цитата и картинка — разные блоки. Поля, которые к
+ * типу не относятся, остаются пустыми значениями (null/[]/false): так в
+ * компоненте достаточно проверить `kind`, а не разбирать union-тип.
+ */
+export interface PostBlock {
+  /** Тип блока: "paragraph", "header", "list", "quote", "image" */
+  kind: string;
+  /** Текст абзаца / заголовка / цитаты (null у списка и картинки) */
+  text: string | null;
+  /** Уровень заголовка (2–6); 0 у остальных типов */
+  level: number;
+  /** Строки списка (только у kind="list") */
+  items: string[];
+  /** Нумерованный ли список (только у kind="list") */
+  ordered: boolean;
+  /** Адрес картинки (только у kind="image") */
+  url: string | null;
+  /** Подпись к цитате или картинке */
+  caption: string | null;
+}
+
+/**
+ * Публикация (новость) — ответ `/api/<slug_path>/posts/<post_slug>/`.
+ *
+ * `content` — уже проверенные блоки Editor.js, `related` — другие
+ * опубликованные материалы той же категории (уже приведённые к Block, поэтому
+ * карточки рисуются тем же компонентом, что и на странице раздела).
+ */
+export interface Post {
+  id: Id;
+  /** Плоский slug публикации — второй сегмент адреса /category/<slug>/<postSlug> */
+  slug: string;
+  title: string;
+  /** Тип публикации: "news" или "description" */
+  type: string | null;
+  /** Обложка с бэкенда (внешний URL); может не быть */
+  coverImage: string | null;
+  /** Дата публикации в ISO-формате; может не быть */
+  publishedAt: string | null;
+  /** Категория публикации: из неё строятся крошки, если пункта меню нет */
+  category: {
+    slug: string;
+    description: string | null;
+  };
+  /** Блоки содержимого в порядке Editor.js */
+  content: PostBlock[];
+  /** Другие материалы раздела (без учёта текущего) */
+  related: Block[];
 }

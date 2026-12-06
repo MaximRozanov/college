@@ -40,6 +40,10 @@ const COVER_TONES = [
  * (subtitle), заголовок, короткий текст (description) и ссылка «Подробнее».
  * Дат в list_block нет, поэтому вместо даты — тема новости: пустое место под
  * «красивую» дату пришлось бы заполнять выдуманным числом.
+ *
+ * «Подробнее» ведёт на страницу новости: ссылку считает адаптер Django
+ * (postHref) и кладёт в item.href. Если ссылки нет (режим фикстур), остаётся
+ * переход в раздел новостей — так кнопка никогда не бывает пустой.
  */
 export function NewsSection({ heading, items }: NewsSectionProps) {
   if (items.length === 0) {
@@ -95,7 +99,7 @@ export function NewsSection({ heading, items }: NewsSectionProps) {
                   )}
 
                   <Link
-                    href={NEWS_HREF}
+                    href={item.href ?? NEWS_HREF}
                     className="mt-6 inline-flex items-center gap-2 self-start text-sm font-semibold text-brand-blue transition-colors hover:text-brand-dark"
                   >
                     Подробнее

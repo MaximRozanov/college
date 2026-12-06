@@ -129,7 +129,15 @@ export default async function CategoryPage({ params }: PageProps<"/category/[slu
   }
 
   const subcategories = navigation.item?.children ?? [];
-  const hasContent = subcategories.length > 0 || category.blocks.length > 0;
+  /*
+   * Описание раздела — тоже содержимое: у «Документов» в бэкенде есть только
+   * оно и ни одной новости. Без этой проверки страница с текстом в hero
+   * показывала бы ещё и «в разделе пока нет материалов».
+   */
+  const hasContent =
+    subcategories.length > 0 ||
+    category.blocks.length > 0 ||
+    category.description !== null;
 
   return (
     <>

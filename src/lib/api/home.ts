@@ -22,22 +22,25 @@ import type { Block } from "./types";
  * меняется одна строка здесь, а не десять ссылок в компонентах. Ссылка всегда
  * собирается через categoryHref() — по slug, без category_id (правило №4).
  *
- * Сейчас в бэкенде есть только два корневых раздела:
- *   • «Абитуриентам» (abiturientu) — шапка, с подразделами «Документы» и
+ * Сейчас в бэкенде есть три корневые категории:
+ *   • «Абитуриентам» (abiturientam) — шапка, с подразделами «Документы» и
  *     «Поступление»;
- *   • «Студентам» (studentam) — блок главной, в нём лежат новости.
+ *   • «Студентам» (studentam) — блок главной, но публикаций в нём нет;
+ *   • «Новости» (novosti) — шапка и блок главной, в нём лежат сами новости.
  *
- * Разделов «О колледже», «Музеи» и «Специальности» в CMS пока нет, поэтому
- * константы ABOUT_HREF/MUSEUMS_HREF/SPECIALTIES_HREF ведут на «Абитуриентам».
- * Секции, которые ими пользуются (AboutSection, SpecialtiesSection), без
- * данных бэкенда не рисуются — ссылок на странице просто нет. Когда разделы
- * появятся, достаточно поменять slug в нужной строке.
+ * Поэтому NEWS_HREF ведёт в novosti: именно там публикации, которые главная
+ * показывает в секции «Новости». Разделов «О колледже», «Музеи» и
+ * «Специальности» в CMS пока нет, поэтому константы ABOUT_HREF/MUSEUMS_HREF/
+ * SPECIALTIES_HREF ведут на «Абитуриентам». Секции, которые ими пользуются
+ * (AboutSection, SpecialtiesSection), без данных бэкенда не рисуются — ссылок
+ * на странице просто нет. Когда разделы появятся, достаточно поменять slug
+ * в нужной строке.
  */
-export const ADMISSION_HREF = categoryHref("abiturientu");
-export const ABOUT_HREF = categoryHref("abiturientu");
-export const MUSEUMS_HREF = categoryHref("abiturientu");
-export const SPECIALTIES_HREF = categoryHref("abiturientu");
-export const NEWS_HREF = categoryHref("studentam");
+export const ADMISSION_HREF = categoryHref("abiturientam");
+export const ABOUT_HREF = categoryHref("abiturientam");
+export const MUSEUMS_HREF = categoryHref("abiturientam");
+export const SPECIALTIES_HREF = categoryHref("abiturientam");
+export const NEWS_HREF = categoryHref("novosti");
 
 /** Структура главной: секция + её элементы. */
 export interface HomeContent {

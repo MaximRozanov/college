@@ -18,11 +18,19 @@
  *
  *   apiFetch() → adapt…() → zod-схема (mappers.ts) → компоненты
  *
+ * Отдельная тонкость — формат slug. После обновления бэкенда поле `slug` у
+ * категорий и публикаций содержит ПОЛНЫЙ путь с слэшами:
+ *   категория:  "/abiturientam/dokumenty/"
+ *   публикация: "/novosti/posts/universitet-obyavlyaet…/"
+ * Наш сайт адресует раздел одним сегментом (`/category/<slug>`), поэтому все
+ * такие значения прогоняются через flattenSlug()/postSlugFromPath() и наружу
+ * (в mappers и компоненты) уже не попадают.
+ *
  * Важно: адаптер НЕ прячет ошибки бэкенда. Если в ответе нет slug или name,
  * бросается ApiValidationError с именем поля — как это делает mappers.ts.
  */
 
-import { normalizeSlug } from "./endpoints";
+import { normalizeSlug, postHref } from "./endpoints";
 import { ApiValidationError } from "./mappers";
 
 /* ------------------------------------------------------------------ */
@@ -90,6 +98,59 @@ function asNumber(value: unknown): number {
   return Number.isFinite(number) ? number : 0;
 }
 
+/** Убирает слэши по краям: "/novosti/" → "novosti". */
+function trimSlashes(value: string): string {
+  return value.replace(/^\/+/, "").replace(/\/+$/, "");
+}
+
+/**
+ * Последний сегмент пути — плоский slug: "/abiturientam/dokumenty/" → "dokumenty".
+ *
+ * Бэкенд отдаёт в поле `slug` полный путь с ведущим и хвостовым слэшем, а наши
+ * роуты (`/category/<slug>`) работают с одним сегментом. Фикстуры хранят уже
+ * плоский slug — для них функция возвращает значение без изменений.
+ */
+export function flattenSlug(value: string): string {
+  const segments = trimSlashes(value).split("/").filter(Boolean);
+
+  return segments[segments.length - 1] ?? "";
+}
+
+/**
+ * Slug публикации из её полного пути: "/novosti/posts/kak-proshla-nedelya/"
+ * → "kak-proshla-nedelya".
+ *
+ * Если поля `posts` в пути нет (старый формат API или фикстура), берётся
+ * последний сегмент: для плоского slug результат тот же.
+ */
+export function postSlugFromPath(value: string): string {
+  const trimmed = trimSlashes(value);
+  const marker = "/posts/";
+  const index = trimmed.lastIndexOf(marker);
+
+  return index === -1
+    ? flattenSlug(trimmed)
+    : flattenSlug(trimmed.slice(index + marker.length));
+}
+
+/**
+ * Обязательный slug: пустое значение после нормализации — ошибка данных.
+ * Проверка нужна потому, что flattenSlug("/") вернул бы пустую строку,
+ * а ссылка `/category/` ведёт не туда.
+ */
+function requireSlug(value: unknown, resource: string, field: string): string {
+  const text = requireText(value, resource, field);
+  const slug = flattenSlug(text);
+
+  if (slug.length === 0) {
+    throw new ApiValidationError(resource, [
+      `поле «${field}» не содержит slug: "${text}"`,
+    ]);
+  }
+
+  return slug;
+}
+
 /* ------------------------------------------------------------------ */
 /* list_header → массив пунктов меню                                   */
 /* ------------------------------------------------------------------ */
@@ -97,6 +158,10 @@ function asNumber(value: unknown): number {
 /**
  * Ответ `/api/list_header/`:
  *   [{ id, name, slug, order, site_location, children: [{ id, name, slug, order }] }]
+ *
+ * Здесь `slug` — полный путь ("/abiturientam/", "/abiturientam/dokumenty/"),
+ * поэтому в наш плоский slug он превращается через requireSlug(). Путь для
+ * запросов к API собирается отдельно — из дерева категорий (buildSlugPathMap).
  *
  * Превращается в форму фикстуры:
  *   [{ id, title, slug, position, children: [{ id, title, slug, position }] }]
@@ -116,7 +181,7 @@ export function adaptHeaderMenu(payload: unknown): unknown {
       return {
         id: asId(item.id),
         title: requireText(item.name, `${resource} (подпункт)`, "name"),
-        slug: requireText(item.slug, `${resource} (подпункт)`, "slug"),
+        slug: requireSlug(item.slug, `${resource} (подпункт)`, "slug"),
         position: asNumber(item.order),
       };
     });
@@ -124,7 +189,7 @@ export function adaptHeaderMenu(payload: unknown): unknown {
     return {
       id: asId(raw.id),
       title: requireText(raw.name, resource, "name"),
-      slug: requireText(raw.slug, resource, "slug"),
+      slug: requireSlug(raw.slug, resource, "slug"),
       position: asNumber(raw.order),
       children,
     };
@@ -150,12 +215,19 @@ const NEWS_HEADING_KIND = "news";
  *   • один блок kind="news" — заголовок секции (название категории);
  *   • по блоку kind="news-item" на каждую новость.
  *
+ * Заголовок добавляется только для категорий, у которых новости есть. В новом
+ * бэкенде блоков-категорий несколько (например, «Студентам» с пустым списком и
+ * «Новости» с публикациями), и заголовок первой попавшейся категории выдал бы
+ * секцию новостей под чужим названием.
+ *
  * Новости дедуплицируются по id: в бэкенде один и тот же список последних
- * новостей приходит в каждом блоке, и без дедупликации на главной появились
- * бы одинаковые карточки.
+ * новостей может прийти в каждом блоке, и без дедупликации на главной
+ * появились бы одинаковые карточки.
  *
  * `PostListSerializer` не отдаёт содержимое публикации, поэтому у карточки
  * нет текста (description = null): в подписи стоит название категории.
+ * Ссылка на страницу новости строится из slug категории и slug публикации —
+ * ровно так же, как у карточек на странице раздела.
  */
 export function adaptBlocks(payload: unknown): unknown {
   const blocks: unknown[] = [];
@@ -164,10 +236,16 @@ export function adaptBlocks(payload: unknown): unknown {
   for (const node of asArray(payload)) {
     const raw = asRecord(node) ?? {};
 
-    const categorySlug = requireText(raw.slug, "list_block", "slug");
+    const categorySlug = requireSlug(raw.slug, "list_block", "slug");
     const categoryTitle = requireText(raw.name, "list_block", "name");
     const categoryId = asId(raw.id) ?? categorySlug;
     const order = asNumber(raw.order);
+
+    const news = asArray(raw.news);
+
+    if (news.length === 0) {
+      continue;
+    }
 
     blocks.push({
       id: `block-${categoryId}`,
@@ -177,9 +255,11 @@ export function adaptBlocks(payload: unknown): unknown {
       position: order * 1000,
     });
 
-    asArray(raw.news).forEach((post, index) => {
+    news.forEach((post, index) => {
       const item = asRecord(post) ?? {};
-      const postSlug = requireText(item.slug, "list_block.news", "slug");
+      const postSlug = postSlugFromPath(
+        requireText(item.slug, "list_block.news", "slug"),
+      );
       const postId = asId(item.id) ?? postSlug;
 
       if (seenPosts.has(postId)) {
@@ -195,6 +275,7 @@ export function adaptBlocks(payload: unknown): unknown {
         title: requireText(item.name, "list_block.news", "name"),
         subtitle: categoryTitle,
         image: asText(item.cover_image_url) ?? undefined,
+        href: postHref(categorySlug, postSlug),
         position: order * 1000 + index + 1,
       });
     });
@@ -233,15 +314,16 @@ const POST_TYPE_LABELS: Record<string, string> = {
 export function adaptCategory(payload: unknown, postsPayload: unknown): unknown {
   const raw = asRecord(payload) ?? {};
   const descriptionPost = asRecord(raw.description);
+  const slug = requireSlug(raw.slug, "category", "slug");
 
   return {
     id: asId(raw.id),
-    slug: requireText(raw.slug, "category", "slug"),
+    slug,
     title: requireText(raw.name, "category", "name"),
     description: descriptionPost
       ? editorJsToText(descriptionPost.content)
       : null,
-    blocks: adaptPosts(postsPayload),
+    blocks: adaptPosts(postsPayload, slug),
   };
 }
 
@@ -250,14 +332,20 @@ export function adaptCategory(payload: unknown, postsPayload: unknown): unknown 
  *
  * DRF отдаёт страницу в конверте `{ results: [...] }`, но адаптер понимает и
  * голый массив — на случай, если пагинацию на бэкенде отключат.
+ *
+ * `categorySlug` нужен, чтобы у карточки появилась ссылка на страницу
+ * публикации. В ответе `/posts/` slug публикации — полный путь
+ * ("/novosti/posts/…/"): из него берётся последний сегмент, а раздел
+ * подставляется из аргумента. Без `categorySlug` (например, для чужих
+ * списков) карточка останется без ссылки, а не с угаданной.
  */
-export function adaptPosts(payload: unknown): unknown[] {
+export function adaptPosts(payload: unknown, categorySlug?: string): unknown[] {
   const raw = asRecord(payload);
   const list = Array.isArray(payload) ? payload : asArray(raw?.results);
 
   return list.map((post, index) => {
     const item = asRecord(post) ?? {};
-    const slug = requireText(item.slug, "posts", "slug");
+    const slug = postSlugFromPath(requireText(item.slug, "posts", "slug"));
     const type = asText(item.type) ?? "news";
 
     return {
@@ -267,9 +355,191 @@ export function adaptPosts(payload: unknown): unknown[] {
       title: requireText(item.name, "posts", "name"),
       subtitle: POST_TYPE_LABELS[type] ?? null,
       image: asText(item.cover_image_url) ?? undefined,
+      href: categorySlug ? postHref(categorySlug, slug) : null,
       position: index,
     };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* post/<slug_path>/posts/<post_slug>/ → публикация                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ответ `/api/<slug_path>/posts/<post_slug>/`:
+ *   { post: { id, name, slug, type, cover_image_url, content,
+ *             category_path, category_description, publication_datetime, … },
+ *     other_posts: { count, next, previous, results: [...] } }
+ *
+ * Что получается:
+ *   • title        ← name;
+ *   • slug         ← последний сегмент полного slug ("…/posts/<slug>/");
+ *   • coverImage   ← cover_image_url;
+ *   • publishedAt  ← publication_datetime (ISO, с часовым поясом);
+ *   • category     ← из category_path (полный путь категории) и
+ *                    category_description (Editor.js-объект описания);
+ *   • content      ← адаптированные блоки Editor.js (adaptPostContent);
+ *   • related      ← other_posts (те же блоки, что и карточки раздела).
+ *
+ * `fallbackCategorySlug` — slug из адреса страницы. Бэкенд всегда присылает
+ * category_path, но если поле вдруг окажется пустым, ссылки в «других
+ * материалах» всё равно должны вести на реальный раздел.
+ */
+export function adaptPostDetail(
+  payload: unknown,
+  fallbackCategorySlug: string,
+): unknown {
+  const resource = "post";
+  const raw = asRecord(payload) ?? {};
+  const post = asRecord(raw.post);
+
+  if (post === null) {
+    throw new ApiValidationError(resource, [
+      "ответ не содержит объект «post»",
+    ]);
+  }
+
+  const categoryPath = asText(post.category_path);
+  const categorySlug = categoryPath === null
+    ? fallbackCategorySlug
+    : flattenSlug(categoryPath) || fallbackCategorySlug;
+
+  const categoryDescription = asRecord(post.category_description);
+
+  return {
+    id: asId(post.id),
+    slug: postSlugFromPath(requireText(post.slug, resource, "slug")),
+    title: requireText(post.name, resource, "name"),
+    type: asText(post.type),
+    coverImage: asText(post.cover_image_url),
+    publishedAt: asText(post.publication_datetime),
+    category: {
+      slug: categorySlug,
+      description: categoryDescription
+        ? editorJsToText(categoryDescription.content)
+        : null,
+    },
+    content: adaptPostContent(post.content),
+    related: adaptPosts(raw.other_posts, categorySlug),
+  };
+}
+
+/**
+ * Содержимое Editor.js → блоки нашей формы.
+ *
+ * Поддерживаются типы, которые реально встречаются в новостях и для которых
+ * есть вёрстка: paragraph, header, list, quote, image. Всё остальное
+ * (delimiter, embed, таблицы) пропускается: пустой абзац в вёрстке хуже, чем
+ * его отсутствие.
+ *
+ * Текст очищается от HTML (`stripHtml`) — компоненты не вставляют разметку
+ * из CMS как HTML, поэтому теги вроде `<b>` в данных не должны до них дойти.
+ */
+export function adaptPostContent(content: unknown): unknown[] {
+  const raw = asRecord(content);
+
+  if (raw === null) {
+    return [];
+  }
+
+  const blocks: unknown[] = [];
+
+  for (const node of asArray(raw.blocks)) {
+    const block = asRecord(node);
+
+    if (block === null) {
+      continue;
+    }
+
+    const type = asText(block.type);
+    const data = asRecord(block.data) ?? {};
+
+    switch (type) {
+      case "paragraph": {
+        const text = stripHtml(data.text);
+
+        if (text !== null) {
+          blocks.push({ kind: "paragraph", text });
+        }
+        break;
+      }
+
+      case "header": {
+        const text = stripHtml(data.text);
+
+        if (text !== null) {
+          blocks.push({
+            kind: "header",
+            text,
+            level: asNumber(data.level),
+          });
+        }
+        break;
+      }
+
+      case "list": {
+        const items = asArray(data.items)
+          .map((item) => stripHtml(item))
+          .filter((item): item is string => item !== null);
+
+        if (items.length > 0) {
+          blocks.push({
+            kind: "list",
+            items,
+            ordered: asText(data.style) === "ordered",
+          });
+        }
+        break;
+      }
+
+      case "quote": {
+        const text = stripHtml(data.text);
+
+        if (text !== null) {
+          blocks.push({
+            kind: "quote",
+            text,
+            caption: stripHtml(data.caption),
+          });
+        }
+        break;
+      }
+
+      case "image": {
+        const file = asRecord(data.file);
+        const url = asText(file?.url) ?? asText(data.url);
+
+        if (url !== null) {
+          blocks.push({
+            kind: "image",
+            url,
+            caption: stripHtml(data.caption),
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  return blocks;
+}
+
+/**
+ * Slugs публикаций из ответа `/api/<slug_path>/posts/`.
+ *
+ * Нужен для generateStaticParams: на сборке мы заранее знаем, какие страницы
+ * новостей существуют, и отдаём их статикой. Полный путь ("/novosti/posts/…/")
+ * превращается в плоский slug — он же второй сегмент нашего роута.
+ */
+export function adaptPostSlugs(payload: unknown): string[] {
+  const raw = asRecord(payload);
+  const list = Array.isArray(payload) ? payload : asArray(raw?.results);
+
+  return list.map((post) =>
+    postSlugFromPath(
+      requireText(asRecord(post)?.slug, "posts", "slug"),
+    ),
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -340,20 +610,22 @@ function stripHtml(value: unknown): string | null {
 /* ------------------------------------------------------------------ */
 
 /**
- * Карта «плоский slug → путь в бэкенде»: `dokumenty` → `abiturientu/dokumenty`.
+ * Карта «плоский slug → путь в бэкенде»: `dokumenty` → `abiturientam/dokumenty`.
  *
  * Зачем. Наш роут — `/category/<slug>` (один сегмент), а бэкенд ищет категорию
  * по иерархическому пути `/api/<slug_path>/`. Один и тот же slug может жить в
  * разных ветках, поэтому угадать путь нельзя — его надо взять из дерева.
  *
- * Путь собирается из вложенности (`parent/child`), поэтому `get_tree` подходит
- * лучше, чем `list_header`: там дерево целиком, а не только шапка.
+ * Источник — `get_tree`: там дерево целиком, включая разделы, которых нет в
+ * шапке. Новый бэкенд отдаёт в поле `slug` уже готовый полный путь
+ * ("/abiturientam/dokumenty/") — он очищается от слэшей по краям. Для старого
+ * формата и фикстур (плоский slug) путь собирается из вложенности
+ * (`parent/child`).
  *
  * Ключ нормализуется (`normalizeSlug`), значение — реальные slug из CMS:
  * если в CMS slug с заглавной буквой, запрос уйдёт с ней.
  * При совпадении slug'ов в разных ветках побеждает первый по порядку обхода:
- * плоский роут физически не может различить такие категории (см. документ
- * INTEGRACIA-FRONT-BACK.txt, раздел про ограничения).
+ * плоский роут физически не может различить такие категории.
  */
 export function buildSlugPathMap(payload: unknown): Record<string, string> {
   const map: Record<string, string> = {};
@@ -366,16 +638,32 @@ export function buildSlugPathMap(payload: unknown): Record<string, string> {
         continue;
       }
 
-      const slug = asText(raw.slug);
+      const rawSlug = asText(raw.slug);
 
-      if (slug === null) {
+      if (rawSlug === null) {
         continue;
       }
 
-      const path = prefix.length > 0 ? `${prefix}/${slug}` : slug;
+      /*
+       * Новый бэкенд уже отдаёт в поле slug полный путь с слэшами
+       * ("/abiturientam/dokumenty/"), поэтому его достаточно очистить по
+       * краям. Старый формат API и фикстуры содержат плоский slug — тогда
+       * путь собираем из префикса родителя.
+       */
+      const path = rawSlug.includes("/")
+        ? trimSlashes(rawSlug)
+        : prefix.length > 0
+          ? `${prefix}/${rawSlug}`
+          : rawSlug;
 
-      if (!Object.prototype.hasOwnProperty.call(map, normalizeSlug(slug))) {
-        map[normalizeSlug(slug)] = path;
+      const flatSlug = flattenSlug(rawSlug);
+
+      if (flatSlug.length === 0) {
+        continue;
+      }
+
+      if (!Object.prototype.hasOwnProperty.call(map, normalizeSlug(flatSlug))) {
+        map[normalizeSlug(flatSlug)] = path;
       }
 
       walk(asArray(raw.children), path);

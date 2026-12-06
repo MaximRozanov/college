@@ -1,5 +1,7 @@
+import Link from "next/link";
+
 import { Container } from "@/src/components/Container";
-import { MapPinIcon } from "@/src/components/icons";
+import { ArrowRightIcon, MapPinIcon } from "@/src/components/icons";
 import { SpecialtyIcon, specialtyTone } from "@/src/components/home/SpecialtyIcon";
 import type { Block } from "@/src/lib/api/types";
 import { cn } from "@/src/lib/utils";
@@ -22,8 +24,10 @@ interface ContentGridProps {
  *  • text / news-item / всё остальное — просто заголовок и текст, без иконки,
  *    иначе пришлось бы рисовать бессмысленный глиф для любого типа.
  *
- * Карточки не кликабельны: отдельных страниц у блоков нет (в плане их нет),
- * а ссылка «в никуда» хуже, чем её отсутствие.
+ * Карточка публикации (news-item) ведёт на страницу материала — ссылку считает
+ * адаптер Django (postHref). Если ссылки нет (режим фикстур или блок без
+ * отдельной страницы), карточка остаётся некликабельной: ссылка «в никуда»
+ * хуже, чем её отсутствие.
  */
 export function ContentGrid({ items }: ContentGridProps) {
   if (items.length === 0) {
@@ -40,30 +44,64 @@ export function ContentGrid({ items }: ContentGridProps) {
         <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <li key={item.id} className="h-full">
-              <article className="flex h-full flex-col rounded-2xl bg-white p-6 ring-1 ring-brand-dark/10">
-                <BlockIcon item={item} />
-
-                {item.subtitle && (
-                  <p className="text-xs font-semibold tracking-[0.2em] text-brand-blue uppercase">
-                    {item.subtitle}
-                  </p>
-                )}
-
-                <h3 className="mt-3 text-lg leading-snug font-bold text-brand-dark text-balance">
-                  {item.title}
-                </h3>
-
-                {item.description && (
-                  <p className="mt-3 text-sm leading-relaxed text-brand-black/60">
-                    {item.description}
-                  </p>
-                )}
-              </article>
+              <ContentCard item={item} />
             </li>
           ))}
         </ul>
       </Container>
     </section>
+  );
+}
+
+/** Карточка материала. Ссылка — только если адаптер её посчитал. */
+function ContentCard({ item }: { item: Block }) {
+  const content = (
+    <>
+      <BlockIcon item={item} />
+
+      {item.subtitle && (
+        <p className="text-xs font-semibold tracking-[0.2em] text-brand-blue uppercase">
+          {item.subtitle}
+        </p>
+      )}
+
+      <h3 className="mt-3 text-lg leading-snug font-bold text-brand-dark text-balance">
+        {item.title}
+      </h3>
+
+      {item.description && (
+        <p className="mt-3 text-sm leading-relaxed text-brand-black/60">
+          {item.description}
+        </p>
+      )}
+
+      {item.href && (
+        <span className="mt-5 inline-flex items-center gap-2 self-start text-sm font-semibold text-brand-blue transition-colors group-hover:text-brand-dark">
+          Читать
+          <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      )}
+    </>
+  );
+
+  const className = "flex h-full flex-col rounded-2xl bg-white p-6 ring-1 ring-brand-dark/10";
+
+  if (!item.href) {
+    return <article className={className}>{content}</article>;
+  }
+
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        className,
+        "group transition duration-200",
+        "hover:-translate-y-1 hover:shadow-xl hover:shadow-brand-dark/10",
+        "focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:outline-none",
+      )}
+    >
+      {content}
+    </Link>
   );
 }
 

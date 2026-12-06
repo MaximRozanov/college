@@ -16,6 +16,8 @@ import {
   adaptBlocks,
   adaptCategory,
   adaptHeaderMenu,
+  adaptPostDetail,
+  adaptPostSlugs,
   buildSlugPathMap,
 } from "./django";
 import { API_ENDPOINTS, apiUrl, hasApiBaseUrl } from "./endpoints";
@@ -97,4 +99,45 @@ export async function loadCategoryPayload(
   }
 
   return payload;
+}
+
+/**
+ * Slugs публикаций раздела — для generateStaticParams.
+ *
+ * В режиме API берём первую страницу `/api/<slug_path>/posts/`: на сборке
+ * нужно перечислить существующие страницы новостей, чтобы отдать их статикой.
+ * В режиме фикстур публикаций нет (фикстуры описывают только разделы), поэтому
+ * список пустой — страницы новостей в этом режиме отвечают 404.
+ */
+export async function loadPostSlugs(slugPath: string): Promise<string[]> {
+  if (DATA_SOURCE === "api") {
+    return adaptPostSlugs(await apiFetch(apiUrl(API_ENDPOINTS.posts(slugPath))));
+  }
+
+  return [];
+}
+
+/**
+ * Одна публикация: `/api/<slug_path>/posts/<post_slug>/`.
+ *
+ * Ответ бэкенда содержит и саму публикацию, и «другие материалы» категории,
+ * поэтому второго запроса не нужно. В фикстурах публикаций нет — бросаем 404:
+ * getPost() вернёт null, и страница покажет notFound() вместо пустой вёрстки.
+ */
+export async function loadPostPayload(
+  slug: string,
+  slugPath: string,
+  postSlug: string,
+): Promise<unknown> {
+  if (DATA_SOURCE === "api") {
+    return adaptPostDetail(
+      await apiFetch(apiUrl(API_ENDPOINTS.post(slugPath, postSlug))),
+      slug,
+    );
+  }
+
+  throw new ApiError(`Публикация «${postSlug}» недоступна в режиме фикстур`, {
+    status: 404,
+    url: `fixtures:/category/${slug}/${postSlug}`,
+  });
 }

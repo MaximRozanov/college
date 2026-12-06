@@ -87,6 +87,13 @@ export const API_ENDPOINTS = {
   category: (slugPath: string) => `/${trimSlashes(slugPath)}/`,
   /** Публикации категории (по умолчанию новости, type=news) */
   posts: (slugPath: string) => `/${trimSlashes(slugPath)}/posts/`,
+  /**
+   * Одна публикация: `/api/<slug_path>/posts/<post_slug>/`.
+   * Бэкенд ищет публикацию внутри категории, поэтому нужны оба сегмента:
+   * категория — иерархическим путём, публикация — своим плоским slug.
+   */
+  post: (slugPath: string, postSlug: string) =>
+    `/${trimSlashes(slugPath)}/posts/${encodeURIComponent(trimSlashes(postSlug))}/`,
 } as const;
 
 /**
@@ -114,6 +121,30 @@ export function categoryHref(slug: string): string {
   }
 
   return `/category/${encodeURIComponent(normalized)}`;
+}
+
+/**
+ * Внутренняя ссылка на страницу публикации (новости):
+ * `/category/<slug раздела>/<slug публикации>`.
+ *
+ * Как и categoryHref, строится только по slug: `category_id` в адресе не
+ * участвует (правило №4 из TASK.md). Второй сегмент — плоский slug публикации,
+ * а не полный путь из API (`/novosti/posts/…/`): полный путь привязан к
+ * иерархии бэкенда, а наш роут адресует раздел одним сегментом.
+ *
+ * Оба slug'а проверяются: слэш внутри превратил бы ссылку в другой маршрут,
+ * а пустая строка дала бы `/category//` — страницу, которой не существует.
+ */
+export function postHref(categorySlug: string, postSlug: string): string {
+  const normalizedPost = normalizeSlug(postSlug);
+
+  if (normalizedPost.length === 0 || normalizedPost.includes("/")) {
+    throw new Error(
+      `Некорректный slug публикации: "${postSlug}". Ожидается непустая строка без "/".`,
+    );
+  }
+
+  return `${categoryHref(categorySlug)}/${encodeURIComponent(normalizedPost)}`;
 }
 
 /**

@@ -16,7 +16,7 @@
 import { z } from "zod";
 
 import { categoryHref, normalizeSlug, withoutCategoryId } from "./endpoints";
-import type { Block, Category, HeaderItem } from "./types";
+import type { Block, Category, HeaderItem, Post } from "./types";
 
 /**
  * Ошибка «API ответил, но формат не тот».
@@ -102,6 +102,11 @@ const rawBlockSchema = z.object({
   /** Тип блока: "hero", "news", ... — если API его отдаёт */
   kind: optionalTextSchema,
   image: optionalTextSchema,
+  /**
+   * Ссылка на страницу материала. Приходит только из адаптера Django
+   * (для карточек-новостей); в фикстурах её нет — тогда карточка не кликабельна.
+   */
+  href: optionalTextSchema,
   position: positionSchema,
 });
 
@@ -113,6 +118,55 @@ const rawCategorySchema = z.object({
   title: requiredTextSchema,
   description: optionalTextSchema,
   blocks: z
+    .array(rawBlockSchema)
+    .nullish()
+    .transform((value) => value ?? []),
+});
+
+/**
+ * Один блок содержимого публикации. Все «лишние» для типа поля допустимы и
+ * получают пустые значения: так компонент проверяет только `kind`.
+ */
+const rawPostBlockSchema = z.object({
+  kind: requiredTextSchema,
+  text: optionalTextSchema,
+  /** Уровень заголовка: "2", 2, null → число; нечисло → 0 */
+  level: z
+    .coerce.number()
+    .nullish()
+    .transform((value) => (typeof value === "number" && Number.isFinite(value) ? value : 0)),
+  items: z
+    .array(z.string())
+    .nullish()
+    .transform((value) => value ?? []),
+  ordered: z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false),
+  url: optionalTextSchema,
+  caption: optionalTextSchema,
+});
+
+/**
+ * Публикация целиком. Это уже форма адаптера Django (`adaptPostDetail`), а не
+ * сырой ответ бэкенда: name→title, полный slug→плоский и т.д.
+ */
+const rawPostSchema = z.object({
+  id: idSchema.optional(),
+  slug: requiredTextSchema,
+  title: requiredTextSchema,
+  type: optionalTextSchema,
+  coverImage: optionalTextSchema,
+  publishedAt: optionalTextSchema,
+  category: z.object({
+    slug: requiredTextSchema,
+    description: optionalTextSchema,
+  }),
+  content: z
+    .array(rawPostBlockSchema)
+    .nullish()
+    .transform((value) => value ?? []),
+  related: z
     .array(rawBlockSchema)
     .nullish()
     .transform((value) => value ?? []),
@@ -269,6 +323,7 @@ function toBlock(raw: RawBlock): Block {
     description: raw.description,
     kind: raw.kind,
     image: raw.image,
+    href: raw.href,
     position: raw.position,
   };
 }
@@ -308,6 +363,33 @@ export function mapCategory(payload: unknown): Category {
     title: raw.title,
     description: raw.description,
     blocks: sortByPosition(raw.blocks.map(toBlock)),
+  };
+}
+
+/**
+ * `post/<slug_path>/posts/<post_slug>/` → публикация.
+ *
+ * Адаптер Django уже привёл ответ к нашей форме, поэтому здесь остаются
+ * проверка схемы и нормализация slug'ов. `related` сортируются по position —
+ * порядок карточек не должен зависеть от того, как их вернул сервер.
+ */
+export function mapPost(payload: unknown): Post {
+  const raw = parseWithSchema(rawPostSchema, unwrapEnvelope(payload), "post");
+  const slug = normalizeSlug(raw.slug);
+
+  return {
+    id: raw.id ?? slug,
+    slug,
+    title: raw.title,
+    type: raw.type,
+    coverImage: raw.coverImage,
+    publishedAt: raw.publishedAt,
+    category: {
+      slug: normalizeSlug(raw.category.slug),
+      description: raw.category.description,
+    },
+    content: raw.content,
+    related: sortByPosition(raw.related.map(toBlock)),
   };
 }
 

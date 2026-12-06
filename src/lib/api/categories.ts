@@ -15,14 +15,16 @@ import { cacheLife } from "next/cache";
 
 import { ApiError } from "./client";
 import { normalizeSlug } from "./endpoints";
-import { mapBlocks, mapCategory, mapHeaderMenu } from "./mappers";
+import { mapBlocks, mapCategory, mapHeaderMenu, mapPost } from "./mappers";
 import {
   loadBlocksPayload,
   loadCategoryPayload,
   loadHeaderPayload,
+  loadPostPayload,
+  loadPostSlugs,
   loadSlugPathMap,
 } from "./source";
-import type { Block, Category, HeaderItem } from "./types";
+import type { Block, Category, HeaderItem, Post } from "./types";
 
 /*
  * Про кэш.
@@ -103,6 +105,56 @@ export async function getCategory(slug: string): Promise<Category | null> {
     const payload = await loadCategoryPayload(normalizedSlug, slugPath);
 
     return mapCategory(payload);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Slugs публикаций раздела — список для generateStaticParams страницы новости.
+ *
+ * Slug'и нужны, чтобы на сборке заранее отрисовать существующие новости и
+ * отдавать их статикой. В режиме фикстур список пустой: публикаций там нет.
+ */
+export async function getPostSlugs(slug: string): Promise<string[]> {
+  "use cache";
+  cacheLife("hours");
+
+  const normalizedSlug = normalizeSlug(slug);
+  const slugPathMap = await getSlugPathMap();
+  const slugPath = slugPathMap[normalizedSlug] ?? normalizedSlug;
+
+  return loadPostSlugs(slugPath);
+}
+
+/**
+ * Одна публикация (новость) по slug раздела и slug публикации.
+ *
+ * Как и getCategory(), возвращает null на 404 — это штатная ситуация для
+ * динамического роута: страница вызовет notFound(). Остальные ошибки
+ * (сеть, 500, битый JSON) пробрасываются: их должен увидеть разработчик.
+ *
+ * Slug раздела в адресе плоский (`novosti`), а бэкенд ищет категорию по
+ * иерархическому пути (`abiturientam/dokumenty`), поэтому путь снова берётся
+ * из карты getSlugPathMap().
+ */
+export async function getPost(slug: string, postSlug: string): Promise<Post | null> {
+  "use cache";
+  cacheLife("hours");
+
+  const normalizedSlug = normalizeSlug(slug);
+  const normalizedPostSlug = normalizeSlug(postSlug);
+  const slugPathMap = await getSlugPathMap();
+  const slugPath = slugPathMap[normalizedSlug] ?? normalizedSlug;
+
+  try {
+    const payload = await loadPostPayload(normalizedSlug, slugPath, normalizedPostSlug);
+
+    return mapPost(payload);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return null;
