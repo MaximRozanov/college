@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Сайт колледжа — фронтенд
 
-## Getting Started
+Next.js 16 и Tailwind CSS. Данные берутся из Django-бэкенда; без него сайт
+собирается на локальных фикстурах.
 
-First, run the development server:
+## Как запустить
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. Поднять бэкенд, чтобы API отвечал на http://127.0.0.1:8000.
+
+2. В корне проекта создать файл `.env.local` (он в `.gitignore`):
+
+```
+API_BASE_URL=http://127.0.0.1:8000/api
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. Установить зависимости и запустить dev-сервер:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Сайт откроется на http://localhost:3000. Перезапуск нужен только после
+изменения `.env.local`.
 
-## Learn More
+Production: `npm run build`, затем `npm start`. Если `API_BASE_URL` задан,
+бэкенд во время сборки должен быть запущен, иначе сборка упадёт с ошибкой
+«Не удалось подключиться к API».
 
-To learn more about Next.js, take a look at the following resources:
+Без `.env.local` данные берутся из `src/lib/api/fixtures/` — так можно
+верстать без бэкенда.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
